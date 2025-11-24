@@ -1,0 +1,888 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DragRace Snatch Game Wheel</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Custom styles for the Drag Race 'Grand' aesthetic (Neon Green/Teal Edition) */
+        @import url('https://fonts.googleapis.com/css2?family=Anton&display=swap');
+
+        /* Neon Green Color Palette */
+        :root {
+            --neon-green-primary: #00ff88;
+            --neon-teal-secondary: #00ffff;
+            --dark-accent-blue: #0c083a;
+        }
+
+        body {
+            font-family: 'Anton', sans-serif;
+            /* Dark, dramatic background with green/blue tint */
+            background: #000000;
+            background-image: linear-gradient(135deg, #071f1a 0%, #000000 70%);
+            min-height: 100vh;
+        }
+
+        .neon-text {
+            /* Neon Glow Effect (Green) */
+            text-shadow:
+                0 0 7px #fff,
+                0 0 10px #fff,
+                0 0 21px var(--neon-green-primary),
+                0 0 42px var(--neon-green-primary),
+                0 0 82px var(--neon-green-primary),
+                0 0 92px var(--neon-green-primary),
+                0 0 102px var(--neon-green-primary),
+                0 0 151px var(--neon-green-primary);
+            color: var(--neon-green-primary); /* Vibrant green */
+        }
+
+        .spin-button {
+            /* Glitter/Gradient Button (Green/Blue/Teal) */
+            background-image: linear-gradient(45deg, var(--neon-green-primary) 0%, var(--dark-accent-blue) 100%);
+            transition: all 0.3s ease;
+            box-shadow: 0 0 15px rgba(0, 255, 136, 0.6);
+            border: 3px solid var(--neon-teal-secondary);
+            color: black !important; /* Text contrast */
+        }
+
+        .spin-button:hover {
+            box-shadow: 0 0 25px rgba(0, 255, 136, 1), 0 0 40px rgba(12, 8, 58, 0.8);
+            transform: scale(1.05);
+        }
+        
+        /* New style for the icon button to match the theme */
+        #toggleManagementButton {
+            background-color: transparent;
+            color: var(--neon-teal-secondary);
+            border: 2px solid var(--neon-teal-secondary);
+            box-shadow: 0 0 10px rgba(0, 255, 255, 0.5);
+            transition: all 0.3s ease;
+        }
+        
+        #toggleManagementButton:hover {
+            background-color: rgba(0, 255, 255, 0.1);
+            box-shadow: 0 0 15px rgba(0, 255, 255, 1);
+            transform: scale(1.1);
+        }
+
+
+        .wheel-container {
+            position: relative;
+            /* Center the wheel itself */
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            width: 100%;
+            max-width: 600px;
+            margin: auto;
+            /* Add padding bottom to make space for the pointer */
+            padding-bottom: 30px; 
+        }
+
+        #wheelCanvas {
+            /* The canvas itself */
+            border-radius: 50%;
+            box-shadow: 0 0 50px rgba(0, 255, 255, 0.7); /* Cyan glow */
+            background: #222;
+            /* Ensure hardware acceleration for smooth animation */
+            will-change: transform;
+            /* Remove CSS transition for JS animation control */
+            transition: none !important;
+        }
+
+        /* POINTER MODIFICATION: Positioned at the bottom, pointing up */
+        .pointer {
+            position: absolute;
+            bottom: 0px; /* Position right at the bottom edge of the canvas container */
+            top: auto; /* Ensure top is not interfering */
+            left: 50%;
+            transform: translateX(-50%) translateY(10px); /* Center horizontally and push slightly below */
+            width: 0;
+            height: 0;
+            border-left: 15px solid transparent;
+            border-right: 15px solid transparent;
+            border-top: 30px solid var(--neon-green-primary); /* Points upward */
+            border-bottom: none; 
+            z-index: 10;
+        }
+    </style>
+</head>
+<body class="p-4 sm:p-8 flex flex-col items-center justify-center min-h-screen">
+
+    <header class="text-center mb-8">
+        <h1 id="title" class="text-6xl sm:text-7xl font-extrabold tracking-widest cursor-default neon-text select-none">
+            DRAG RACE SNATCH GAME WHEEL
+        </h1>
+        <p class="text-xl mt-2 text-gray-300">Enter Queen names and spin the wheel!</p>
+    </header>
+
+    <!-- UPDATED: Toggle Button using Icon -->
+    <div class="mb-8">
+        <button id="toggleManagementButton" 
+                title="Toggle Queen Management Panel"
+                class="font-bold py-2 px-4 rounded-full text-2xl">
+            <span id="toggleIcon">★</span>
+        </button>
+    </div>
+
+    <!-- Main Content Area -->
+    <main id="mainContent" class="w-full max-w-7xl flex flex-col lg:flex-row gap-8">
+
+        <!-- Wheel Area -->
+        <section class="wheel-area flex-1 flex flex-col items-center">
+            <div class="wheel-container">
+                <div class="pointer"></div>
+                <!-- INVISIBLE STOP BUTTON: Covers the hub area for instant click-stop -->
+                <button id="stopButton" 
+                        class="absolute z-20 hidden transition-all duration-100 ease-out 
+                               w-[120px] h-[120px] rounded-full bg-transparent border-0 opacity-0 cursor-pointer p-0" 
+                        style="top: 50%; left: 50%; transform: translate(-50%, -50%);">
+                </button>
+                <canvas id="wheelCanvas" width="500" height="500" class="shadow-2xl"></canvas>
+            </div>
+            
+            <div id="resultBox" class="mt-8 p-4 bg-gray-800 rounded-xl w-full max-w-sm text-center text-2xl font-bold text-green-300 shadow-lg hidden">
+                <p>The Winner Is:</p>
+                <span id="winnerName" class="neon-text text-3xl"></span>!
+            </div>
+
+            <!-- Post-Spin Controls & Spin Button -->
+            <div class="flex flex-col items-center mt-6 w-full max-w-xs space-y-4">
+                
+                <!-- Main Spin Button -->
+                <button id="spinButton" class="spin-button text-white px-8 py-4 rounded-full text-2xl font-bold uppercase tracking-wider w-full">
+                    Sashay, You Play! (Spin)
+                </button>
+
+                <!-- Post-Spin Controls (Hidden initially) -->
+                <div id="postSpinControls" class="w-full space-y-2 hidden">
+                    <h4 class="text-white font-semibold text-center text-lg">Winner Selected. What's Next?</h4>
+                    <button id="keepWinnerButton" class="w-full bg-teal-500 hover:bg-teal-600 text-white font-bold py-3 px-4 rounded-lg transition duration-200 shadow-md uppercase">
+                        Keep Winner (Spin Again)
+                    </button>
+                    <button id="removeWinnerButton" class="w-full bg-red-600 hover:bg-red-700 text-white font-bold py-3 px-4 rounded-lg transition duration-200 shadow-md uppercase">
+                        Sashay Away (Remove)
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- Entry Management Area -->
+        <section id="entryManagementArea" class="entry-area w-full lg:w-96 p-6 bg-gray-800 rounded-xl shadow-2xl">
+            <h2 class="text-3xl font-bold text-teal-400 mb-4 border-b pb-2 border-teal-600">
+                Queen Entry Management
+            </h2>
+            <form id="entryForm" class="space-y-4">
+                <div>
+                    <label for="imageUpload" class="block text-sm font-medium text-gray-300">Image Entry (JPEG/PNG):</label>
+                    <input type="file" id="imageUpload" accept="image/jpeg, image/png" class="mt-1 block w-full text-sm text-gray-400
+                        file:mr-4 file:py-2 file:px-4
+                        file:rounded-full file:border-0
+                        file:text-sm file:font-semibold
+                        file:bg-green-50 file:text-green-700
+                        hover:file:bg-green-100"
+                    >
+                </div>
+                <div>
+                    <label for="entryLabel" class="block text-sm font-medium text-gray-300">Queen Name:</label>
+                    <input type="text" id="entryLabel" required class="mt-1 block w-full p-2 bg-gray-700 border border-gray-600 rounded-md text-white">
+                </div>
+                <button type="submit" class="w-full bg-teal-500 hover:bg-teal-600 text-white font-bold py-2 px-4 rounded-lg transition duration-200 shadow-md">
+                    Add Queen to Wheel
+                </button>
+            </form>
+
+            <!-- WINNER COMMAND RE-ADDED -->
+            <div class="mt-8 pt-4 border-t border-gray-700">
+                <h3 class="text-xl font-bold text-yellow-400 mb-3">👑 Force Winner Control</h3>
+                <label for="cheatNameInput" class="block text-sm font-medium text-gray-300 mb-2">
+                    Enter Queen Name to Force Win (Optional):
+                </label>
+                <input type="text" id="cheatNameInput" list="queenNames" placeholder="Leave blank for random spin" class="w-full p-2 bg-gray-700 border border-gray-600 rounded-md text-white">
+                <datalist id="queenNames"></datalist>
+            </div>
+            <!-- END WINNER COMMAND RE-ADDED -->
+
+            <h3 class="text-xl font-bold text-gray-200 mt-6 mb-3 border-t pt-3 border-gray-700">
+                Current Entries (<span id="entryCount">0/15</span>)
+            </h3>
+            <div id="entryList" class="space-y-2 max-h-60 overflow-y-auto pr-2">
+                <!-- Entries will be listed here -->
+            </div>
+        </section>
+    </main>
+
+    <!-- Firebase SDKs -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, getDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        
+        // --- Global Constants for Canvas Environment ---
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : {};
+        const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+
+        let db;
+        let auth;
+        let userId = null;
+        let isAuthReady = false;
+
+        // Function to initialize Firebase and authenticate
+        async function initializeFirebase() {
+            try {
+                if (Object.keys(firebaseConfig).length === 0) {
+                    console.warn("Firebase config not available. Running in client-only mode.");
+                    isAuthReady = true;
+                    return;
+                }
+                
+                const app = initializeApp(firebaseConfig);
+                db = getFirestore(app);
+                auth = getAuth(app);
+
+                onAuthStateChanged(auth, async (user) => {
+                    if (user) {
+                        userId = user.uid;
+                        console.log("Authenticated user ID:", userId);
+                    } else {
+                        // Sign in anonymously if initial token is not present
+                        if (!initialAuthToken) {
+                            await signInAnonymously(auth);
+                        }
+                    }
+                    isAuthReady = true;
+                    // Proceed with data loading/setup after auth is ready
+                    loadWheelEntries();
+                });
+
+                // Use custom token if provided
+                if (initialAuthToken) {
+                    await signInWithCustomToken(auth, initialAuthToken);
+                }
+
+            } catch (error) {
+                console.error("Error initializing Firebase:", error);
+                isAuthReady = true;
+            }
+        }
+
+        // --- Firestore Data Management ---
+        const COLLECTION_NAME = 'snatch_game_wheel_entries';
+        const DOCUMENT_ID = 'wheel_data';
+
+        window.wheelData = { entries: [] }; // Global store for wheel data
+
+        function getDocRef(uid) {
+            // Path: /artifacts/{appId}/users/{userId}/snatch_game_wheel_entries/wheel_data
+            return doc(db, 'artifacts', appId, 'users', uid, COLLECTION_NAME, DOCUMENT_ID);
+        }
+
+        async function saveWheelEntries() {
+            if (!db || !userId) return;
+            try {
+                // Only save label and image (base64)
+                const dataToSave = window.wheelData.entries.map(e => ({
+                    label: e.label,
+                    color: e.color, // Color is calculated, but saving it helps consistency
+                    image: e.image,
+                }));
+                await setDoc(getDocRef(userId), { entries: dataToSave });
+                console.log("Wheel entries saved successfully.");
+            } catch (error) {
+                console.error("Error saving wheel entries:", error);
+            }
+        }
+
+        function loadWheelEntries() {
+            if (!db || !userId) return;
+
+            const unsub = onSnapshot(getDocRef(userId), (docSnapshot) => {
+                if (docSnapshot.exists()) {
+                    const data = docSnapshot.data();
+                    if (data && Array.isArray(data.entries)) {
+                        // Restore state, recalculating colors
+                        window.wheelData.entries = data.entries.map(e => ({
+                            ...e,
+                            color: e.color || getRandomColor(),
+                            // Ensure image is loaded into Image object if needed for canvas
+                        }));
+                        updateUI();
+                        drawWheel();
+                    }
+                } else {
+                    // If no data exists, populate with defaults and save them immediately
+                    if (window.wheelData.entries.length === 0) {
+                        window.wheelData.entries = [
+                            { label: "Alaska", color: getRandomColor(), image: "https://placehold.co/150x150/00ff88/000?text=A" },
+                            { label: "Jinkx", color: getRandomColor(), image: "https://placehold.co/150x150/1ABC9C/fff?text=J" },
+                            { label: "Bob", color: getRandomColor(), image: "https://placehold.co/150x150/3498DB/fff?text=B" },
+                            { label: "Symone", color: getRandomColor(), image: "https://placehold.co/150x150/2C3E50/fff?text=S" },
+                        ];
+                        // Update UI and save defaults immediately to Firestore
+                        updateUI(); 
+                        drawWheel();
+                        window.saveWheelEntries();
+                    }
+                }
+            }, (error) => {
+                console.error("Error listening to wheel entries:", error);
+            });
+            return unsub;
+        }
+
+        // Initialize on script load
+        initializeFirebase();
+
+        // Expose save function globally for the entry form logic
+        window.saveWheelEntries = saveWheelEntries;
+    </script>
+    
+    <script>
+        // --- Wheel & Game Logic ---
+        
+        const canvas = document.getElementById('wheelCanvas');
+        const ctx = canvas.getContext('2d');
+        const spinButton = document.getElementById('spinButton');
+        const stopButton = document.getElementById('stopButton');
+        const resultBox = document.getElementById('resultBox');
+        const winnerName = document.getElementById('winnerName');
+        const entryForm = document.getElementById('entryForm');
+        const entryList = document.getElementById('entryList');
+        const entryCountSpan = document.getElementById('entryCount');
+
+        // Management toggle elements
+        const toggleManagementButton = document.getElementById('toggleManagementButton');
+        const entryManagementArea = document.getElementById('entryManagementArea');
+        const mainContent = document.getElementById('mainContent');
+
+        // Post-Spin Control elements
+        const postSpinControls = document.getElementById('postSpinControls');
+        const keepWinnerButton = document.getElementById('keepWinnerButton');
+        const removeWinnerButton = document.getElementById('removeWinnerButton');
+        
+        // Elements for force winner command
+        const cheatNameInput = document.getElementById('cheatNameInput');
+        const queenNamesDatalist = document.getElementById('queenNames');
+
+        const wheelRadius = canvas.width / 2;
+        const PI2 = 2 * Math.PI;
+        let isSpinning = false;
+        let isEarlyStopping = false; 
+        let currentRotation = 0; // The total rotation of the wheel in degrees (CSS transform)
+        let spinVelocity = 0; // Current spin speed in degrees per frame
+        let targetRotation = null; // The final rotation value in degrees for the normal stop
+        let lastWinner = null; // Stores the winning Queen's data to display in the hub
+        let lastWinnerIndex = -1; // Stores the index of the last winner
+        let animationFrameId = null; // ID for requestAnimationFrame
+        
+        const TARGET_POINTER_ANGLE = 180; // Pointer is positioned at 180 degrees (bottom center)
+        const FAST_SPIN_DURATION_MS = 1500; // Duration of rapid, constant speed spin
+        const DECELERATION_RATE = 0.96; // Standard Multiplier to slow down the velocity
+        const MIN_SPINS = 10; // Minimum number of full 360-degree rotations
+        const HUB_RADIUS = 60; // Radius of the center hub (used for click detection)
+
+        // New Green/Teal Color Palette
+        const defaultColors = [
+            '#2ECC71', '#1ABC9C', '#3498DB', '#34495E', '#27AE60',
+            '#16A085', '#2980B9', '#2C3E50', '#00ff88', '#00ffff',
+            '#9B59B6', '#E67E22', '#F1C40F', '#7F8C8D', '#D35400'
+        ];
+        let colorIndex = 0;
+        
+        function getRandomColor() {
+            const color = defaultColors[colorIndex % defaultColors.length];
+            colorIndex++;
+            return color;
+        }
+
+        // Load images into Image objects for canvas drawing
+        function preloadImages() {
+            window.wheelData.entries.forEach(entry => {
+                if (!entry.imgObj || entry.imgObj.src !== entry.image) {
+                    const img = new Image();
+                    img.crossOrigin = 'anonymous'; // Important for external images
+                    img.onload = drawWheel; // Redraw once image loads
+                    img.onerror = () => { console.error("Image failed to load for:", entry.label); };
+                    img.src = entry.image;
+                    entry.imgObj = img;
+                }
+            });
+        }
+
+        function drawWheel() {
+            // Wait for data to be populated
+            if (!window.wheelData || window.wheelData.entries.length === 0) {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                ctx.fillStyle = '#1e1e1e';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                ctx.fillStyle = '#00ff88';
+                ctx.font = '20px Anton';
+                ctx.textAlign = 'center';
+                ctx.fillText('Add Queens to Begin!', wheelRadius, wheelRadius);
+                return;
+            }
+
+            const entries = window.wheelData.entries;
+            const numSegments = entries.length;
+            const arc = PI2 / numSegments;
+            
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Set the wheel's rotation based on the CSS transform
+            ctx.save();
+            ctx.translate(wheelRadius, wheelRadius);
+            ctx.rotate(currentRotation * Math.PI / 180);
+            ctx.translate(-wheelRadius, -wheelRadius);
+
+            for (let i = 0; i < numSegments; i++) {
+                const entry = entries[i];
+                const startAngle = i * arc;
+                const endAngle = (i + 1) * arc;
+
+                // 1. Draw the segment background
+                ctx.beginPath();
+                ctx.moveTo(wheelRadius, wheelRadius);
+                ctx.arc(wheelRadius, wheelRadius, wheelRadius, startAngle, endAngle, false);
+                ctx.closePath();
+                ctx.fillStyle = entry.color;
+                ctx.fill();
+
+                // 2. Draw the segment border (optional, for definition)
+                ctx.strokeStyle = '#000';
+                ctx.lineWidth = 3;
+                ctx.stroke();
+
+                // 3. Draw Image/Text in the segment
+                ctx.save();
+                ctx.translate(wheelRadius, wheelRadius);
+                // Rotate to the middle of the segment
+                const segmentMidAngle = startAngle + arc / 2;
+                ctx.rotate(segmentMidAngle); 
+                
+                // Position for text/image
+                const radialOffset = wheelRadius * 0.60;
+                
+                if (entry.imgObj && entry.imgObj.complete) {
+                    const imgSize = 80; // Larger size for image prominence
+                    const imgY = -imgSize / 2;
+                    // Draw image centered horizontally and offset from the center
+                    ctx.drawImage(entry.imgObj, radialOffset - (imgSize / 2), imgY, imgSize, imgSize);
+                    
+                    // Draw label below the image (smaller, secondary)
+                    ctx.fillStyle = '#FFF';
+                    ctx.font = '14px Anton';
+                    ctx.textAlign = 'center';
+                    ctx.fillText(entry.label, radialOffset, imgSize / 2 + 15);
+                } else {
+                    // Placeholder text if image is not ready
+                    ctx.fillStyle = '#FFF';
+                    ctx.font = '18px Anton';
+                    ctx.textAlign = 'center';
+                    ctx.fillText(entry.label, radialOffset, 10);
+                }
+
+                ctx.restore(); // Restore rotation for the next segment
+            }
+
+            ctx.restore(); // Restore the canvas rotation state
+
+            // --- Draw the Center Hub/Winner Image ---
+            // NOTE: This section is outside the main rotation transformation, ensuring the image remains upright.
+            const hubRadius = HUB_RADIUS; // Use the constant
+            const imgSize = 80; 
+            
+            // 1. Draw the initial center circle background (for when no winner is displayed)
+            ctx.beginPath();
+            ctx.arc(wheelRadius, wheelRadius, hubRadius, 0, PI2, false);
+            ctx.fillStyle = isSpinning ? '#00ff88' : '#0c083a'; /* Dark Blue/Green when stopped */
+            ctx.fill();
+            ctx.strokeStyle = '#00ffff'; /* Neon Teal Border */
+            ctx.lineWidth = 5;
+            ctx.stroke();
+
+            // 2. Draw the winner image in the center if the wheel is stopped and a winner exists
+            if (!isSpinning && lastWinner && lastWinner.imgObj && lastWinner.imgObj.complete) {
+                ctx.save();
+                // Create a circular clip path
+                ctx.beginPath();
+                ctx.arc(wheelRadius, wheelRadius, imgSize / 2, 0, PI2);
+                ctx.clip(); 
+                
+                // Draw the winner image, centered (This position is relative to the upright canvas)
+                ctx.drawImage(lastWinner.imgObj, 
+                              wheelRadius - imgSize / 2, 
+                              wheelRadius - imgSize / 2, 
+                              imgSize, imgSize);
+
+                ctx.restore(); // Restore clip
+                
+                // Redraw a tight border around the image
+                ctx.beginPath();
+                ctx.arc(wheelRadius, wheelRadius, imgSize / 2, 0, PI2, false);
+                ctx.strokeStyle = '#00ff88'; // Neon Green Winner Border
+                ctx.lineWidth = 4;
+                ctx.stroke();
+            }
+        }
+        
+        // --- Animation Loop ---
+
+        function animateSpin() {
+            if (!isSpinning) {
+                cancelAnimationFrame(animationFrameId);
+                animationFrameId = null; // Clear ID when stopping
+                return;
+            }
+
+            const elapsed = performance.now() - window.spinStartTime;
+            let degreesToTarget = targetRotation - currentRotation;
+
+            // Check for the normal, automatic stop (i.e., we hit the calculated target)
+            if (targetRotation !== null && degreesToTarget <= 0.1) {
+                spinVelocity = 0;
+                currentRotation = targetRotation; // Lock to the target EXACTLY
+                isSpinning = false;
+                // Use the pre-calculated winner for the normal/forced stop
+                onSpinEnd(window.winningIndex); 
+                return;
+            } 
+
+            if (elapsed < FAST_SPIN_DURATION_MS) {
+                // Phase 1: Rapid Spin (Constant speed)
+                spinVelocity = 25 + Math.random() * 5; 
+            } else if (targetRotation !== null) {
+                // Phase 2: Deceleration towards Target (Normal/Forced Stop)
+                
+                const currentDecelerationRate = DECELERATION_RATE;
+
+                // This logic ensures the wheel hits the target rotation precisely
+                if (degreesToTarget < spinVelocity) {
+                    spinVelocity = degreesToTarget;
+                } else {
+                    spinVelocity = spinVelocity * currentDecelerationRate; 
+                    spinVelocity = Math.max(0.1, spinVelocity); 
+                }
+            }
+            // Note: If targetRotation is null (instant stop requested), velocity remains unchanged until stop is triggered.
+            
+            // Apply rotation
+            currentRotation += spinVelocity;
+            canvas.style.transform = `rotate(${currentRotation}deg)`;
+            drawWheel();
+
+            animationFrameId = requestAnimationFrame(animateSpin);
+        }
+        
+        /**
+         * Determines the segment index that is currently *under* the pointer.
+         * This is used for the instant stop, ensuring the winner is the one visually selected.
+         * @returns {number} The index of the winning segment.
+         */
+        function getSegmentIndexAtPointer() {
+            const entries = window.wheelData.entries;
+            const numSegments = entries.length;
+            if (numSegments === 0) return -1;
+            
+            const anglePerSegment = 360 / numSegments;
+            
+            // 1. Normalize the current rotation (0-360).
+            const normalizedRotation = (currentRotation % 360 + 360) % 360;
+
+            // 2. Determine the angle on the *unrotated* wheel that is currently aligned with the pointer (180 deg).
+            let wheelAngleAtPointer = TARGET_POINTER_ANGLE - normalizedRotation;
+            wheelAngleAtPointer = (wheelAngleAtPointer % 360 + 360) % 360; // Keep 0 <= angle < 360
+
+            // 3. Calculate the segment index: floor(angle / anglePerSegment)
+            const winningIndex = Math.floor(wheelAngleAtPointer / anglePerSegment);
+
+            return Math.min(winningIndex, numSegments - 1);
+        }
+
+        /**
+         * Calculates the final rotation needed for the wheel to stop automatically 
+         * with either a randomly chosen segment or a forced segment centered under the pointer.
+         * @returns {{index: number, finalRotation: number}} The winning index and the rotation target.
+         */
+        function calculateTargetSegment() {
+            const entries = window.wheelData.entries;
+            const numSegments = entries.length;
+            if (numSegments === 0) return { index: -1, finalRotation: currentRotation };
+
+            let targetIndex = -1;
+            const forcedName = cheatNameInput.value.trim();
+            const forcedEntry = entries.find(e => e.label === forcedName);
+
+            if (forcedEntry) {
+                // Force Winner Logic
+                targetIndex = entries.indexOf(forcedEntry);
+                console.log(`Forcing winner: ${forcedName} at index ${targetIndex}`);
+            } else {
+                // Random Spin Logic
+                targetIndex = Math.floor(Math.random() * numSegments);
+            }
+            
+            // --- Calculate the Target Rotation Angle (needed for both random and forced stop) ---
+            
+            const anglePerSegment = 360 / numSegments;
+            
+            // Angle where the segment is centered (relative to unrotated wheel's 0-line, clockwise)
+            const segmentCenterAngle = targetIndex * anglePerSegment + anglePerSegment / 2;
+
+            // Rotation required to align segment center (segmentCenterAngle) with pointer (TARGET_POINTER_ANGLE = 180)
+            let requiredRotation = TARGET_POINTER_ANGLE - segmentCenterAngle;
+            
+            // Ensure requiredRotation is a positive value (0 to 360)
+            requiredRotation = (requiredRotation % 360 + 360) % 360;
+
+            // Calculate current normalized rotation (0-360)
+            const currentNormalizedRotation = (currentRotation % 360 + 360) % 360;
+
+            // Determine how many degrees are needed from the current position to hit the required rotation
+            // This ensures we always spin forward the shortest distance to the target angle.
+            let degreesNeeded = (requiredRotation - currentNormalizedRotation + 360) % 360;
+
+            // Ensure we meet the minimum number of full spins for a dramatic effect
+            const minDegreeSpins = MIN_SPINS * 360; 
+            let finalRotation = currentRotation + degreesNeeded;
+            
+            // If the calculated rotation is less than the minimum required spins, add the minimum spins amount.
+            if (finalRotation < currentRotation + minDegreeSpins) {
+                 finalRotation += minDegreeSpins;
+            }
+
+            return { index: targetIndex, finalRotation };
+        }
+
+        // Instant Stop Logic
+        function stopWheelEarly() {
+            if (!isSpinning || window.wheelData.entries.length === 0) return;
+
+            // 1. Immediately stop the animation loop. The wheel physically stops here instantly.
+            cancelAnimationFrame(animationFrameId);
+            animationFrameId = null;
+            targetRotation = null; // Clear the normal target, confirming we are stopping early.
+
+            // 2. Determine the winner based on the current, exact position under the pointer.
+            const winningIndex = getSegmentIndexAtPointer(); 
+            
+            // 3. Update state and process the result.
+            spinVelocity = 0;
+            isSpinning = false;
+            
+            // Pass the calculated winning index to the end function
+            onSpinEnd(winningIndex); 
+        }
+
+        function spinWheel() {
+            if (isSpinning || window.wheelData.entries.length === 0) return;
+            
+            isSpinning = true;
+            isEarlyStopping = false;
+            lastWinner = null; // Clear previous winner from the hub
+            cheatNameInput.disabled = true; // Disable cheat input while spinning
+
+            spinButton.disabled = true;
+            spinButton.textContent = "Spinning...";
+            resultBox.classList.add('hidden');
+            postSpinControls.classList.add('hidden'); // Hide post-spin controls
+            
+            // Show the Stop Button (the invisible click target)
+            stopButton.classList.remove('hidden');
+            
+            window.spinStartTime = performance.now();
+            
+            // Calculate the target for a full, long spin (or forced stop)
+            const { index: winningIndex, finalRotation } = calculateTargetSegment();
+            
+            // Store the target winner
+            window.winningIndex = winningIndex; 
+            targetRotation = finalRotation; // Set the target for the animation loop
+            
+            // Start the physics simulation/animation loop
+            spinVelocity = 0; // Reset velocity before starting
+            animateSpin();
+        }
+
+        // Show post-spin controls instead of enabling spin button immediately
+        function onSpinEnd(winnerIndex) {
+            spinButton.disabled = true; // Keep spin disabled until user chooses Keep/Remove
+            spinButton.textContent = "Spin Again (Choose Below)";
+            cheatNameInput.disabled = false; // Re-enable cheat input
+
+            // Hide the Stop Button (the invisible click target)
+            stopButton.classList.add('hidden');
+            
+            // Store winner details
+            const winner = window.wheelData.entries[winnerIndex];
+            lastWinner = winner; // Set the winner for canvas display
+            lastWinnerIndex = winnerIndex; // Store index for removal later
+            
+            // Show Result
+            winnerName.textContent = winner.label;
+            resultBox.classList.remove('hidden');
+            
+            // Show new control panel
+            postSpinControls.classList.remove('hidden');
+
+            isEarlyStopping = false;
+
+            // Normalize rotation for the next spin's calculation reference
+            currentRotation = (currentRotation % 360 + 360) % 360; 
+            canvas.style.transform = `rotate(${currentRotation}deg)`;
+
+            // Clear the force winner input after a successful spin (optional, but cleaner)
+            cheatNameInput.value = '';
+
+            drawWheel(); // Redraw to show the winner image in the hub
+        }
+
+        // --- Post-Spin Control Handlers ---
+
+        keepWinnerButton.addEventListener('click', () => {
+            // 1. Reset UI
+            postSpinControls.classList.add('hidden');
+            spinButton.textContent = "Sashay, You Play! (Spin)";
+            spinButton.disabled = false;
+            // 2. Winner stays in the list, just wait for next spin
+        });
+
+        removeWinnerButton.addEventListener('click', () => {
+            if (lastWinnerIndex === -1 || lastWinnerIndex >= window.wheelData.entries.length) {
+                // Safety check
+                postSpinControls.classList.add('hidden');
+                spinButton.textContent = "Sashay, You Play! (Spin)";
+                spinButton.disabled = false;
+                return;
+            }
+            
+            // 1. Remove the winner from the entries list
+            window.wheelData.entries.splice(lastWinnerIndex, 1);
+            
+            // 2. Reset UI
+            lastWinner = null; // Clear center image
+            lastWinnerIndex = -1; // Clear index
+            postSpinControls.classList.add('hidden');
+            spinButton.textContent = "Sashay, You Play! (Spin)";
+            spinButton.disabled = false;
+            
+            // 3. Update the data and redraw everything
+            updateUI(); 
+            drawWheel();
+        });
+
+
+        // --- UI Control Handlers ---
+
+        // Toggle Management Area Visibility
+        toggleManagementButton.addEventListener('click', () => {
+            const isHidden = entryManagementArea.classList.toggle('hidden');
+            
+            // Update Icon
+            document.getElementById('toggleIcon').textContent = isHidden ? '☆' : '★';
+            
+            // Update layout when hidden
+            if (isHidden) {
+                // When hidden, make the wheel area occupy the full space on large screens
+                mainContent.classList.remove('lg:flex-row');
+                mainContent.classList.add('flex-col', 'items-center');
+            } else {
+                // Restore the side-by-side layout
+                mainContent.classList.add('lg:flex-row');
+                mainContent.classList.remove('flex-col', 'items-center');
+            }
+        });
+
+        // Attach listener to the new dedicated invisible button
+        stopButton.addEventListener('click', stopWheelEarly);
+
+
+        // --- Entry Management Logic ---
+
+        spinButton.addEventListener('click', spinWheel);
+
+
+        function updateUI() {
+            const entries = window.wheelData.entries;
+            entryCountSpan.textContent = `${entries.length}/15`; // Updated display
+            
+            // Update Datalist for force winner command
+            queenNamesDatalist.innerHTML = entries.map(entry => 
+                `<option value="${entry.label}">`
+            ).join('');
+
+            // Update the list of entries
+            entryList.innerHTML = entries.map((entry, index) => `
+                <div class="flex items-center justify-between p-3 bg-gray-700 rounded-lg shadow-md hover:bg-gray-600 transition">
+                    <div class="flex items-center">
+                        <span class="text-xl font-mono mr-3 text-green-400">${index}:</span>
+                        <img src="${entry.image}" class="w-10 h-10 object-cover rounded-full border-2 border-green-400 mr-3" onerror="this.onerror=null;this.src='https://placehold.co/40x40/555/fff?text=Q';" alt="${entry.label} thumbnail">
+                        <span class="text-white font-semibold">${entry.label}</span>
+                    </div>
+                    <button data-index="${index}" class="remove-entry bg-red-600 hover:bg-red-700 text-white text-xs font-bold py-1 px-3 rounded">
+                        Remove
+                    </button>
+                </div>
+            `).join('');
+
+            // Re-attach listeners for remove buttons
+            document.querySelectorAll('.remove-entry').forEach(button => {
+                button.addEventListener('click', removeEntry);
+            });
+            
+            preloadImages();
+            drawWheel();
+            window.saveWheelEntries && window.saveWheelEntries(); // Save to Firestore
+        }
+        
+        entryForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const imageFile = document.getElementById('imageUpload').files[0];
+            const label = document.getElementById('entryLabel').value.trim();
+
+            if (window.wheelData.entries.length >= 15) {
+                // Max limit is 15
+                console.error("Maximum of 15 entries reached.");
+                return;
+            }
+
+            let imageUrl = 'https://placehold.co/150x150/555/fff?text=Q'; // Default placeholder
+
+            if (imageFile) {
+                // Convert image file to Base64 Data URL
+                imageUrl = await new Promise((resolve) => {
+                    const reader = new FileReader();
+                    reader.onload = (e) => resolve(e.target.result);
+                    reader.readAsDataURL(imageFile);
+                });
+            }
+
+            window.wheelData.entries.push({
+                label: label,
+                color: getRandomColor(),
+                image: imageUrl,
+                imgObj: null // Will be loaded by preloadImages
+            });
+
+            entryForm.reset();
+            document.getElementById('imageUpload').value = ''; // Clear file input
+            updateUI();
+        });
+
+        function removeEntry(e) {
+            const index = parseInt(e.target.dataset.index);
+            window.wheelData.entries.splice(index, 1);
+            updateUI();
+        }
+
+        window.addEventListener('load', () => {
+            updateUI(); 
+        });
+
+    </script>
+</body>
+</html>
